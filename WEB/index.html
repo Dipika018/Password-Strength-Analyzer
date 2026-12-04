@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CyberShield | Password Strength Analyzer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --weak: #ef4444;
+      --moderate: #f59e0b;
+      --strong: #10b981;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%;
+      max-width: 460px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+    }
+    h1 { font-size: 1.5rem; margin: 0 0 6px; color: var(--accent); }
+    p.subtitle { color: var(--muted); font-size: 0.9rem; margin: 0 0 24px; }
+    .input-group { position: relative; margin-bottom: 16px; }
+    input {
+      width: 100%;
+      padding: 14px 48px 14px 16px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus { border-color: var(--accent); }
+    .toggle-btn {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .meter-bar {
+      height: 8px;
+      background: var(--bg);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.3s ease, background-color 0.3s ease;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-box {
+      background: var(--bg);
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .stat-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+    .stat-value { font-size: 1.05rem; font-weight: 600; margin-top: 4px; }
+    ul.checklist { list-style: none; padding: 0; margin: 0 0 20px; }
+    ul.checklist li {
+      font-size: 0.88rem;
+      margin-bottom: 8px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    ul.checklist li.valid { color: var(--strong); }
+    .gen-btn {
+      width: 100%;
+      padding: 12px;
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .gen-btn:hover { opacity: 0.9; }
+    .privacy-note {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Password Strength Analyzer</h1>
+    <p class="subtitle">Real-time entropy & brute-force resistance checker</p>
+
+    <div class="input-group">
+      <input type="password" id="passwordInput" placeholder="Type a password to test..." />
+      <button class="toggle-btn" id="toggleBtn">Show</button>
+    </div>
+
+    <div class="meter-bar"><div class="meter-fill" id="meterFill"></div></div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Entropy</div>
+        <div class="stat-value" id="entropyVal">0 bits</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Est. Crack Time</div>
+        <div class="stat-value" id="crackTimeVal">Instant</div>
+      </div>
+    </div>
+
+    <ul class="checklist">
+      <li id="chk-len">✗ At least 12 characters</li>
+      <li id="chk-low">✗ Lowercase letter (a-z)</li>
+      <li id="chk-upp">✗ Uppercase letter (A-Z)</li>
+      <li id="chk-num">✗ Number (0-9)</li>
+      <li id="chk-sym">✗ Special character (!@#$%)</li>
+    </ul>
+
+    <button class="gen-btn" id="generateBtn">Generate Strong Password</button>
+    <div class="privacy-note">100% client-side. Passwords never leave your browser.</div>
+  </div>
+
+  <script>
+    const input = document.getElementById('passwordInput');
+    const toggleBtn = document.getElementById('toggleBtn');
+    const meterFill = document.getElementById('meterFill');
+    const entropyVal = document.getElementById('entropyVal');
+    const crackTimeVal = document.getElementById('crackTimeVal');
+    const generateBtn = document.getElementById('generateBtn');
+
+    toggleBtn.addEventListener('click', () => {
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      toggleBtn.textContent = isHidden ? 'Hide' : 'Show';
+    });
+
+    function formatCrackTime(entropy) {
+      if (entropy === 0) return 'Instant';
+      const seconds = Math.pow(2, entropy) / 1e10;
+      if (seconds < 1) return 'Instant';
+      if (seconds < 60) return `${Math.floor(seconds)} secs`;
+      if (seconds < 3600) return `${Math.floor(seconds / 60)} mins`;
+      if (seconds < 86400) return `${Math.floor(seconds / 3600)} hours`;
+      if (seconds < 31536000) return `${Math.floor(seconds / 86400)} days`;
+      const years = Math.floor(seconds / 31536000);
+      return years > 1000000 ? 'Millions of yrs' : `${years.toLocaleString()} yrs`;
+    }
+
+    function updateCheck(id, passed, label) {
+      const el = document.getElementById(id);
+      el.className = passed ? 'valid' : '';
+      el.textContent = `${passed ? '✓' : '✗'} ${label}`;
+    }
+
+    function evaluate() {
+      const pwd = input.value;
+      const hasLen = pwd.length >= 12;
+      const hasLow = /[a-z]/.test(pwd);
+      const hasUpp = /[A-Z]/.test(pwd);
+      const hasNum = /[0-9]/.test(pwd);
+      const hasSym = /[^a-zA-Z0-9]/.test(pwd);
+
+      updateCheck('chk-len', hasLen, 'At least 12 characters');
+      updateCheck('chk-low', hasLow, 'Lowercase letter (a-z)');
+      updateCheck('chk-upp', hasUpp, 'Uppercase letter (A-Z)');
+      updateCheck('chk-num', hasNum, 'Number (0-9)');
+      updateCheck('chk-sym', hasSym, 'Special character (!@#$%)');
+
+      let pool = 0;
+      if (hasLow) pool += 26;
+      if (hasUpp) pool += 26;
+      if (hasNum) pool += 10;
+      if (hasSym) pool += 32;
+
+      const entropy = pool > 0 ? Math.round(pwd.length * Math.log2(pool)) : 0;
+      entropyVal.textContent = `${entropy} bits`;
+      crackTimeVal.textContent = formatCrackTime(entropy);
+
+      if (entropy === 0) {
+        meterFill.style.width = '0%';
+      } else if (entropy < 45) {
+        meterFill.style.width = '33%';
+        meterFill.style.backgroundColor = 'var(--weak)';
+      } else if (entropy < 70) {
+        meterFill.style.width = '66%';
+        meterFill.style.backgroundColor = 'var(--moderate)';
+      } else {
+        meterFill.style.width = '100%';
+        meterFill.style.backgroundColor = 'var(--strong)';
+      }
+    }
+
+    input.addEventListener('input', evaluate);
+
+    generateBtn.addEventListener('click', () => {
+      const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+';
+      const array = new Uint32Array(16);
+      window.crypto.getRandomValues(array);
+      input.value = Array.from(array, x => chars[x % chars.length]).join('');
+      input.type = 'text';
+      toggleBtn.textContent = 'Hide';
+      evaluate();
+    });
+  </script>
+</body>
+</html>
